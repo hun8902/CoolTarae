@@ -17,9 +17,10 @@ addEventListener('scroll',progress,{passive:true});
 addEventListener('resize',progress);
 progress();
 
+let platform = 'mac';
 function showImage(target, name, alt){
   target.alt = alt;
-  target.src = 'assets/' + name + '.png';
+  target.src = 'assets/' + (platform==='windows'?'windows-':'') + name + '.png';
   if (!reduce.matches && target.animate) target.animate([{opacity:.6,transform:'scale(1.012)'},{opacity:1,transform:'scale(1)'}],{duration:320,easing:'ease-out'});
 }
 function choose(selector,action) {
@@ -46,6 +47,27 @@ choose('[data-view]',b=>{
   el('.chapters').dataset.caption=b.querySelector('span').textContent;
   showImage(el('#current'),b.dataset.view,b.querySelector('b').textContent+' 화면');
 });
+function switchPlatform(os){
+  platform=os;
+  document.querySelectorAll('[data-os]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.os===os)));
+  const theme=el('[data-screen][aria-pressed=true]');
+  const chapter=el('[data-view][aria-pressed=true]');
+  showImage(el('#heroImg'),theme.dataset.screen,'CoolTarae 기록 화면 · '+theme.textContent+' 모드');
+  showImage(el('#current'),chapter.dataset.view,chapter.querySelector('b').textContent+' 화면');
+}
+document.querySelectorAll('.systems').forEach(group=>{
+  group.addEventListener('click',e=>{
+    const b=e.target.closest('button');
+    if (b) switchPlatform(b.dataset.os);
+  });
+  group.addEventListener('keydown',e=>{
+    if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    switchPlatform(platform==='mac'?'windows':'mac');
+    group.querySelector('[aria-pressed=true]').focus();
+  });
+});
+if (location.hash==='#windows' || /Windows/.test(navigator.userAgent)) switchPlatform('windows');
 const modal=el('dialog');
 el('.enlarge').addEventListener('click',()=>{
   const stage = el('#current');

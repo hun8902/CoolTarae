@@ -12,3 +12,8 @@ dist/
 *.mobileprovision
 *.p12
 .env*
+
+# Windows CMake and Inno Setup outputs
+/build/
+/out/
+/windows/.vs/
