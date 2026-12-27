@@ -126,10 +126,10 @@ dialog img{max-width:none;width:760px}dialog{max-height:87vh}
 .kind{font-size:15px;margin-bottom:17px}
 h1{font-size:9.5vw}.lead{font-size:15px;max-width:23em}.platform,.install-note{font-size:12px}
 .appearance{top:calc(100% + 17px)}.appearance button{padding:3px 14px}
-.chapters{display:flex;flex-wrap:wrap;gap:5px}.chapters button{width:auto;border:0;border-radius:30px;padding:8px 11px;background:#eeeae7}
-.chapters b{font-size:13px;letter-spacing:-.03em}.chapters button[aria-pressed=true]{background:#ffe5d9}
+.chapters{display:grid;grid-template-columns:1fr 1fr;gap:7px}.chapters button{width:100%;text-align:center;min-height:44px;border:0;border-radius:30px;padding:8px;background:#eeeae7}
+.chapters b{font-size:14px;letter-spacing:-.03em}.chapters button[aria-pressed=true]{background:#ffe5d9}
 .chapters b:after,.chapters button:before,.chapters span{display:none}
-.chapters:after{content:attr(data-caption);font-size:15px;display:block;color:var(--soft);line-height:1.65;margin-top:13px;min-height:3.3em}
+.chapters:after{grid-column:1/-1;content:attr(data-caption);font-size:15px;display:block;color:var(--soft);line-height:1.65;margin-top:13px;min-height:3.3em}
 .tour-body{gap:20px}.enlarge span{bottom:8px;right:8px;width:26px;height:26px;line-height:26px;font-size:17px}
 figcaption{font-size:12px}#sample-menu p:not(.section-id){font-size:13px}#sample-menu{padding:9px 14px 17px}
 }
