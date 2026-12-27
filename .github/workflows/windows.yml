@@ -1,0 +1,60 @@
+name: Windows x64
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, windows-native]
+    paths: ['windows/**', '.github/workflows/windows.yml', 'Resources/MenuMark.png']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build native app
+        run: |
+          Get-ChildItem "$env:WINDIR/Fonts/malgun*" | Select-Object Name
+          cmake -S windows -B build -A x64
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build --config Release
+      - name: Check isolated fixtures
+        run: |
+          $env:TEMP = (New-Item -ItemType Directory "$pwd/checks").FullName
+          $env:TMP = $env:TEMP
+          $p = Start-Process ./build/Release/CoolTarae.exe -ArgumentList '--review' -PassThru -Wait
+          Get-Content ./checks/CoolTarae-*/report.txt
+          if ($p.ExitCode) { throw "App test failed $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review
+          path: |
+            checks/CoolTarae-*/*.png
+            checks/CoolTarae-*/report.txt
+      - name: Package, install and uninstall
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc windows/setup.iss
+          if ($LASTEXITCODE) { exit 1 }
+          $exe = Get-Item ./build/Release/CoolTarae.exe
+          $setup = Get-Item ./out/*-setup.exe
+          $target = "$env:RUNNER_TEMP\CoolTarae"
+          $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -PassThru -Wait
+          if ($p.ExitCode -or ((Get-FileHash "$target/CoolTarae.exe").Hash -ne (Get-FileHash $exe).Hash)) { throw "Install check failed" }
+          $p = Start-Process "$target/unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -PassThru -Wait
+          if ($p.ExitCode -or (Test-Path "$target/CoolTarae.exe")) { throw "Uninstall check failed" }
+          Compress-Archive -Path $exe.FullName -DestinationPath out/CoolTarae-1.3.0-windows-x64-portable.zip
+          Get-ChildItem out -File | ForEach-Object {
+            $digest=(Get-FileHash $_.FullName).Hash.ToLower()
+            "$digest  $($_.Name)" | Set-Content -Encoding ascii "$($_.FullName).sha256"
+          }
+          Get-ChildItem out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: out/
+          if-no-files-found: error
