@@ -74,6 +74,10 @@ Path fixture(std::ostream& report) {
         createFile(p/L"build/outputs/apk"/name,content);
     }
     createFile(p/L"build/outputs/apk/Release.aab","protected");
+    std::atomic<int> generation{2};
+    bool cancelled=false;
+    try {Library stale;stale.scan({p},{},{&generation,1});}catch(const std::runtime_error&){cancelled=true;}
+    require(cancelled,"stale scan");
     Library lib; lib.scan({p},{});
     report<<"files="<<lib.files.size()<<" pairs="<<lib.pairs.size()<<"\n";
 

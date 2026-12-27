@@ -77,7 +77,7 @@ void App::exportNote() {
     busy=true;
     auto file=dest/(L"CoolTarae-"+stamp(now(),L"%Y%m%d-%H%M%S")+L".md");
     task([this,p=project,file,items=feed.items]{
-        Library l;l.scan({p},{});
+        Library l;l.scan({p},{},{},false);
         History h;h.read(p);Feed f;f.items=items;
         createFile(file,utf8(handoff(p,h,f,l)));
         return [this,file]{busy=false;tell(file.filename().wstring()+L" 저장 완료");};

@@ -144,7 +144,8 @@ struct App {
     int page=0,section=0,storageTab=0,appearance=0,settingsPage=0,filter=0;
     int scroll=0,limit=0,behind=0;
     Time date=mid(now()),endDay=date,month=date;
-    int epoch=0,scanId=0,projectId=0,detailId=0;
+    std::atomic<int> scanId{0};
+    int epoch=0,projectId=0,detailId=0;
     bool loading=false,scanning=false,inspected=false,busy=false;
     S query,notice,pendingKey;
     Session selected;
@@ -235,9 +236,9 @@ struct App {
     void scan(){
         int id=++scanId;scanning=true;marked.clear();redraw();
         task([this,dirs=folders,locks=pins,id]{
-            Library l;l.scan(dirs,locks);
+            Library l;try{l.scan(dirs,locks,{&scanId,id});}catch(...){if(scanId==id)throw;}
             return [this,l=move(l),id]()mutable {
-                if(id==scanId){lib=move(l);scanning=false;inspected=true;marked.clear();}
+                if(id==scanId){visible.clear();grab=0;lib=move(l);scanning=false;inspected=true;marked.clear();}
             };
         });
     }

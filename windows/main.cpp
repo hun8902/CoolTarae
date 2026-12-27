@@ -56,7 +56,7 @@ void App::show() {
 }
 void App::hide() {
     if(!win)return;
-    ++epoch;
+    ++epoch;++scanId;
     closeSheet();
     DestroyWindow(win);win=nullptr;
     if(editBrush){DeleteObject(editBrush);editBrush=nullptr;}

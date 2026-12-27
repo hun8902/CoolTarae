@@ -47,7 +47,15 @@ void review(Path dir,std::ostream& out) {
     require(a.selected.title==L"새 제목","title");
     a.closeSheet();a.openSheet(Preferences);shot(L"settings");a.closeSheet();
     a.dpi=1.5f;SetWindowPos(a.win,nullptr,0,0,1230,980,SWP_NOMOVE|SWP_NOZORDER);
-    shot(L"dpi150");require(a.W>740&&a.W<845,"150% DPI");
+    shot(L"dpi150");
+    RECT actual{};GetClientRect(a.win,&actual);
+    auto dock=a.rails.at(1);
+    out<<"150% client "<<actual.right<<" x "<<actual.bottom<<", logical "<<a.W<<" x "<<a.H<<"\n";
+    require(fabsf(a.W*1.5f-actual.right)<1&&fabsf(a.H*1.5f-actual.bottom)<1&&
+        dock.area.x>0&&dock.area.x+dock.area.w+80<a.W&&dock.area.cy()>290,"150% DPI layout");
+    int targetX=int(dock.area.cx()*1.5f),targetY=int(dock.area.cy()*1.5f);
+    click(WM_LBUTTONDOWN,targetX,targetY);click(WM_LBUTTONUP,targetX,targetY);
+    require(a.page==1,"scaled dock hit test");
     a.dpi=1.f;
     out<<"Day and lens drags, Git, storage range, search, title edit, detail and settings: pass\n"<<std::flush;
     SendMessageW(a.win,WM_CLOSE,0,0);

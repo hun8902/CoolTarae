@@ -21,13 +21,18 @@ vector<Path> projects(Settings& prefs) {
     return out;
 }
 std::atomic<bool> closing{false};
-template<class F> void walk(const Path& root,bool source,F visitor) {
+struct ScanToken {
+    const std::atomic<int>* generation=nullptr;
+    int id=0;
+    bool cancelled() const {return closing||(generation&&generation->load()!=id);}
+};
+template<class F> void walk(const Path& root,bool source,F visitor,ScanToken token={}) {
     if(!normal(root,true)||root==root.root_path()) return;
     static const set<S> skip={L"node_modules",L"pods",L"vendor",L"deriveddata",L"venv",L"__pycache__",L"third_party",L"coverage",L"appdata",L"caches"};
     static const set<S> skippedSource={L"build",L"dist",L"out",L"archives",L"generated",L"bin",L"obj",L"target"};
     std::error_code ec;
     for(fs::recursive_directory_iterator i(root,fs::directory_options::skip_permission_denied,ec),end; i!=end&&!ec;i.increment(ec)) {
-        if(closing) throw std::runtime_error("closing");
+        if(token.cancelled()) throw std::runtime_error("scan cancelled");
         auto& p=i->path();
         auto attr=GetFileAttributesW(p.c_str());
         auto name=lower(p.filename().native());
@@ -158,7 +163,7 @@ struct Artifact {
         return identity!=0;
     }
     bool same(const Artifact& f) const {return volume==f.volume&&identity==f.identity&&mtime==f.mtime&&size==f.size;}
-    bool verify(Handle& h,bool initial=false) {
+    bool verify(Handle& h,bool initial=false,ScanToken token={}) {
         if(!normal(file)) return false;
         for(Path d=file.parent_path();d!=d.root_path();d=d.parent_path()) if(!normal(d,true)) return false;
         h.h=CreateFileW(file.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_FLAG_SEQUENTIAL_SCAN|FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
@@ -168,7 +173,7 @@ struct Artifact {
         vector<char> buf(512*1024);
         DWORD n; uint64_t length=0;
         for(;;) {
-            if(closing||!ReadFile(h.h,buf.data(),DWORD(buf.size()),&n,nullptr)) return false;
+            if(token.cancelled()||!ReadFile(h.h,buf.data(),DWORD(buf.size()),&n,nullptr)) return false;
             if(n==0) break;
             hash.add(buf.data(),n);length+=n;
         }
@@ -204,10 +209,10 @@ struct Library {
     vector<Artifact> files;
     vector<Pair> pairs;
     uint64_t freeSpace=0;
-    void scan(vector<Path> roots,const set<S>& pins) {
+    void scan(vector<Path> roots,const set<S>& pins,ScanToken token={},bool allRoots=true) {
         ULARGE_INTEGER available{};
         if(GetDiskFreeSpaceExW(loc.home.c_str(),&available,nullptr,nullptr)) freeSpace=available.QuadPart;
-        roots.push_back(loc.docs/L"Codex");roots.push_back(loc.home/L"android");
+        if(allRoots){roots.push_back(loc.docs/L"Codex");roots.push_back(loc.home/L"android");}
         set<S> seen;
         map<uint64_t,vector<int>> bySize;
         for(auto& root:roots) walk(root,false,[&](const Path& p){
@@ -217,16 +222,18 @@ struct Library {
             Handle h(CreateFileW(p.c_str(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
             bool safe=f.identify(h.h);
             if(!safe) {std::error_code e;f.size=fs::file_size(p,e);if(e)return;}
-            if(safe&&f.size&&f.apk()) bySize[f.size].push_back(int(files.size()));
+            if(allRoots&&safe&&f.size&&f.apk()) bySize[f.size].push_back(int(files.size()));
             files.push_back(move(f));
-        });
+        },token);
         auto candidate=[&](int i){return files[i].disposable()&&!pins.count(files[i].file.native());};
         for(auto& [n,index]:bySize) {
+            if(token.cancelled())return;
             if(index.size()<2||std::none_of(index.begin(),index.end(),candidate)) continue;
             map<S,vector<int>> groups;
             for(int i:index) {
                 Handle h;
-                try {if(files[i].verify(h,true)) groups[files[i].sum].push_back(i);} catch(...) {}
+                if(token.cancelled())return;
+                try {if(files[i].verify(h,true,token)) groups[files[i].sum].push_back(i);} catch(...) {}
             }
             for(auto& [hash,ids]:groups) {
                 int keep=ids.front();

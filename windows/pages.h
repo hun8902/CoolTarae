@@ -212,7 +212,7 @@ void App::dragStorage(int i) {
     if(storageTab||visible.empty())return;
     marked.clear();
     for(int j=min(i,dragStart);j<=max(i,dragStart)&&j<int(visible.size());j++)
-        marked.insert(lib.pairs[visible[j]].copy.file.native());
+        if(visible[j]<int(lib.pairs.size()))marked.insert(lib.pairs[visible[j]].copy.file.native());
     redraw();
 }
 void App::storage(Canvas& c) {
