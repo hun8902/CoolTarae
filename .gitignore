@@ -1,0 +1,14 @@
+.DS_Store
+.build/
+.checks/
+.local/
+dist/
+*.app/
+*.dmg
+*.zip
+*.sample
+*.log
+*.xcuserstate
+*.mobileprovision
+*.p12
+.env*
