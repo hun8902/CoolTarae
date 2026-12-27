@@ -15,11 +15,12 @@ void pump(int ms,bool idle=false) {
 void review(Path dir,std::ostream& out) {
     auto& a=*app;
     auto settle=[&]{pump(30000,true);a.redraw();UpdateWindow(a.win);a.render();};
-    auto shot=[&](S name){settle();a.buffer.png(dir/(name+L".png"));};
+    auto shot=[&](S name){a.hover=-1;settle();a.buffer.png(dir/(name+L".png"));};
     auto click=[&](UINT event,int x,int y){SendMessageW(a.win,event,0,MAKELPARAM(x,y));settle();};
     settle();
     require(a.feed.items.size()==182&&a.W>900&&a.H>685,"initial screen");
     a.appearance=1;a.theme();a.glass=true;
+    a.hover=-1;
     shot(L"journal");
     out<<"open "<<Memory().report()<<", tray registration="<<a.tray<<"\n"<<std::flush;
     click(WM_LBUTTONDOWN,810,169);click(WM_MOUSEMOVE,565,163);
@@ -45,6 +46,9 @@ void review(Path dir,std::ostream& out) {
     require(a.sheet==Details,"search result");a.openSheet(Rename);SetWindowTextW(a.edit,L"새 제목");a.key(VK_RETURN,false);
     require(a.selected.title==L"새 제목","title");
     a.closeSheet();a.openSheet(Preferences);shot(L"settings");a.closeSheet();
+    a.dpi=1.5f;SetWindowPos(a.win,nullptr,0,0,1230,980,SWP_NOMOVE|SWP_NOZORDER);
+    shot(L"dpi150");require(a.W>740&&a.W<845,"150% DPI");
+    a.dpi=1.f;
     out<<"Day and lens drags, Git, storage range, search, title edit, detail and settings: pass\n"<<std::flush;
     SendMessageW(a.win,WM_CLOSE,0,0);
     pump(30000,true);
@@ -52,11 +56,18 @@ void review(Path dir,std::ostream& out) {
     pump(2000);
     Memory first;
     out<<"closed "<<first.report()<<"\n";
-    int seconds=15;
+    int seconds=120;
     for(int i=0;i<seconds/5;i++){pump(5000);out<<"t+"<<(i+1)*5<<"s "<<Memory().report()<<"\n"<<std::flush;}
     Memory last;
     out<<"elapsed_ms="<<last.ms-first.ms<<" cpu_100ns="<<last.cpu-first.cpu
        <<" one_core_percent="<<double(last.cpu-first.cpu)/double(last.ms-first.ms)/100<<"\n";
+    {
+        Db history(loc.codex/L"thread_history_1.sqlite",true);
+        require(history.rows("update thread_turns set status='completed' where thread_id='0'"),"fixture update");
+    }
+    a.refresh();pump(15000,true);
+    require(!a.feed.count(Active)&&a.feed.count(Ask)==1,"tray changed event");
+    out<<"tray refresh after fixture change: pass\n";
     SendMessageW(a.host,showMessage,0,0);settle();
     require(a.win&&a.feed.items.size()==182&&a.buffer.dc,"reopening");
     out<<"reopen "<<Memory().report()<<" pass\n";

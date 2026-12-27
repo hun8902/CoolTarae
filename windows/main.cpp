@@ -31,6 +31,9 @@ void App::trayMenu(){
 void App::show() {
     if(win) {ShowWindow(win,SW_RESTORE);SetForegroundWindow(win);return;}
     ++epoch;
+    gp::GdiplusStartupInput graphics;
+    require(gp::GdiplusStartup(&graphicsToken,&graphics,nullptr)==gp::Ok,"graphics");
+    sampleSystem();
     prefs=std::make_unique<Settings>();
     appearance=clamp(_wtoi(prefs->get(L"theme").c_str()),0,2);
     trayDetails=prefs->get(L"details")!=L"0";
@@ -58,6 +61,7 @@ void App::hide() {
     DestroyWindow(win);win=nullptr;
     if(editBrush){DeleteObject(editBrush);editBrush=nullptr;}
     buffer.freeSurface();
+    if(graphicsToken){gp::GdiplusShutdown(graphicsToken);graphicsToken=0;}
     prefs.reset();
     hits={};hits.shrink_to_fit();rails.clear();lib={};git={};feed={};pins.clear();marked.clear();
     folders.clear();folders.shrink_to_fit();snapshots.clear();snapshots.shrink_to_fit();visible.clear();visible.shrink_to_fit();
@@ -73,6 +77,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) try {
         case readyMessage:a.worker.deliver();return 0;
         case WM_TIMER:
             if(!a.tray)a.updateTray();
+            if(a.win)a.sampleSystem();
             a.refresh();a.autosave();return 0;
         case showMessage:a.show();return 0;
         case trayMessage:
@@ -161,8 +166,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR args,int) {
         }
     }
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
-    gp::GdiplusStartupInput input;ULONG_PTR token=0;
-    if(gp::GdiplusStartup(&token,&input,nullptr)!=gp::Ok)return 1;
+
     std::ofstream report;
     int result=0;
     try {
@@ -202,6 +206,6 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR args,int) {
     NOTIFYICONDATAW n{sizeof(n)};n.hWnd=state.host;n.uID=1;
     if(state.tray)Shell_NotifyIconW(NIM_DELETE,&n);
     if(state.host)DestroyWindow(state.host);
-    gp::GdiplusShutdown(token);CoUninitialize();
+    CoUninitialize();
     return result;
 }

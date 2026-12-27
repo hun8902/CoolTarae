@@ -87,7 +87,8 @@ tm local(Time t) {
     if(t>0 && t<32503680000LL) localtime_s(&d,&t);
     return d;
 }
-Time now() { return time(nullptr); }
+Time exampleTime=0;
+Time now() { return exampleTime?exampleTime:time(nullptr); }
 Time mid(Time t,int offset=0) {
     tm d=local(t); d.tm_hour=d.tm_min=d.tm_sec=0; d.tm_mday+=offset; d.tm_isdst=-1;
     return mktime(&d);
@@ -153,6 +154,10 @@ struct Locations {
         fs::create_directories(data);
     }
 } loc;
+S displayPath(const Path& p) {
+    if(!under(p,loc.home))return p.native();
+    return L"~\\"+p.lexically_relative(loc.home).wstring();
+}
 struct Row {
     sqlite3_stmt* s;
     S operator[](int i) const {

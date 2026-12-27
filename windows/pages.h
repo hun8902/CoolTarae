@@ -13,7 +13,17 @@ void App::tabs(Canvas& c,int id,Box b,const vector<S>& names,int active,function
     int n=int(names.size()); float w=b.w/n;
     bool dock=id==1,drag=grab==id;
     rails[id]={b,n,select};
-    if(dock){auto trayBox=b.pad(-5);c.shadow(trayBox,29);c.rect(trayBox,29,glass?(dark?0xf12a2a2c:0xf4ffffff):c.panel,c.rule);}
+    Box lens{clamp(mouseX,b.x+w*.42f,b.x+b.w-w*.42f)-w*.53f,b.y-4,w*1.06f,b.h+8};
+    if(dock){
+        auto trayBox=b.pad(-5);
+        c.shadow(trayBox,29);
+        if(drag&&glass)c.lens(lens,lens.h*.5f,velocity);
+        c.rect(trayBox,29,glass?(dark?(drag?0xb32a2a2c:0xe62a2a2c):(drag?0xbfffffff:0xe8ffffff)):c.panel,c.rule);
+        if(drag){
+            c.rect(lens,lens.h/2,glass?(dark?0x734f2d21:0x73ffddd2):c.soft,c.rim,1.25f);
+            c.line(lens.x+23,lens.y+1,lens.x+lens.w-23,lens.y+1,0xbbffffff);
+        }
+    }
     for(int i=0;i<n;i++){
         Box k{b.x+i*w,b.y,w,b.h};
         if(!drag&&i==active)c.rect(k.pad(1),b.h/2,c.soft,c.rim);
@@ -26,11 +36,7 @@ void App::tabs(Canvas& c,int id,Box b,const vector<S>& names,int active,function
         c.text(names[i],k,13,color,true,1);
         hit({b.x+i*w,b.y,w,b.h},[select,i]{select(i);},id,i);
     }
-    if(drag) {
-        float x=clamp(mouseX,b.x+w*.42f,b.x+b.w-w*.42f);
-        Box lens{x-w*.53f,b.y-4,w*1.06f,b.h+8};
-        c.lens(lens,lens.h*.5f,velocity);
-    }
+    if(drag&&!dock)c.lens(lens,lens.h*.5f,velocity);
 }
 S elapsed(Time t) {
     Time diff=max(Time(0),now()-t);
@@ -55,7 +61,7 @@ void App::entries(Canvas& c,Box area,vector<std::pair<Time,int>> list,bool day) 
     std::sort(list.rbegin(),list.rend());
     if(list.empty())c.text(loading?L"기록을 읽고 있습니다":day?L"이날의 대화가 없습니다":L"관련 대화가 없습니다",area,15,c.quiet,false,1);
     auto saved=c.g.Save();c.g.SetClip(gp::RectF(area.x,area.y,area.w,area.h));
-    limit=max(0,int(list.size()*66-area.h+16));
+    limit=max(0,int(list.size()*66-area.h+(sheet==Find?16:99)));
     int position=sheet==None||sheet==Find?scroll:behind;
     for(int i=position/66;i<int(list.size());i++) {
         float y=area.y+i*66-position;if(y>=area.y+area.h)break;
@@ -107,7 +113,7 @@ void App::journal(Canvas& c) {
         if(n>=0){filter=n;scroll=0;redraw();}
     });
     c.line(L,277,R,277,c.rule,1);
-    entries(c,{L,281,B,H-353},move(list),true);
+    entries(c,{L,281,B,H-281},move(list),true);
 }
 void App::shelf(Canvas& c) {
     if(project.empty()) {
@@ -120,7 +126,7 @@ void App::shelf(Canvas& c) {
         vector<S> names;for(auto& p:folders)names.push_back(p.filename().wstring());
         int n=popup(win,names);if(n>=0&&n<int(folders.size()))choose(folders[n]);
     });
-    c.text(project.native()+L"  ↗",{L,101,B-130,25},13,c.quiet);
+    c.text(displayPath(project)+L"  ↗",{L,101,B-130,25},13,c.quiet);
     hit({L,101,B-130,25},[this]{openFolder(project);});
     button(c,{R-148,67,35,35},L"@프로젝트",[this]{openFolder(project);});
     button(c,{R-110,67,35,35},L"@export",[this]{exportNote();});
@@ -142,7 +148,7 @@ void App::shelf(Canvas& c) {
     if(section==0){
         vector<std::pair<Time,int>> list;
         for(int i=0;i<int(feed.items.size());i++)if(feed.items[i].matches(project))list.emplace_back(feed.items[i].when,i);
-        entries(c,{L,291,B,H-367},move(list),false);return;
+        entries(c,{L,291,B,H-291},move(list),false);return;
     }
     auto saved=c.g.Save();
     c.g.SetClip(gp::RectF(L,281,B,H-355));
@@ -167,7 +173,7 @@ void App::shelf(Canvas& c) {
             count++;
             if(y>224&&y<H-74) {
                 c.text(f.file.filename().wstring(),{L,y,B-150,26},15,c.ink,true);
-                c.text(f.file.native(),{L,y+24,B-20,24},13,c.quiet);
+                c.text(displayPath(f.file),{L,y+24,B-20,24},13,c.quiet);
                 c.text(bytes(f.size),{R-125,y,120,27},13,c.sub,false,2);
                 hit({L,y,B,53},[this,f]{if(f.apk())inspectApk(f.file);else openFolder(f.file,true);});
             }
@@ -252,8 +258,8 @@ void App::storage(Canvas& c) {
         }
         float x=L+(storageTab?5.f:47.f);
         c.text(f.file.filename().wstring(),{x,y,B-242,23},14,c.ink,true);
-        c.text((storageTab?L"":L"사본   ")+path,{x,y+22,B-220,19},12,c.sub);
-        if(!storageTab)c.text(L"보존   "+lib.pairs[i].keep.file.native(),{x,y+41,B-220,19},12,c.quiet);
+        c.text((storageTab?L"":L"사본   ")+displayPath(f.file),{x,y+22,B-220,19},12,c.sub);
+        if(!storageTab)c.text(L"보존   "+displayPath(lib.pairs[i].keep.file),{x,y+41,B-220,19},12,c.quiet);
         c.text(bytes(f.size),{R-166,y+10,94,32},13,c.sub,false,2);
         if(y+25>247&&y+25<bottom){
             hit({L,max(247.f,y),B-165,min(bottom,y+64)-max(247.f,y)},[this,path]{
@@ -373,7 +379,7 @@ void App::overlay(Canvas& c) {
     }else if(sheet==Status){
         c.text(L"작업 상태",{x,y,195,32},19,c.ink,true);
         MEMORYSTATUSEX mem{sizeof(mem)};GlobalMemoryStatusEx(&mem);
-        c.text(L"시스템 메모리  "+to_wstring(mem.dwMemoryLoad)+L"%    ·    CoolTarae  "+bytes(Memory().working),{x,y+46,r-x,27},14,c.sub);
+        c.text((cpuPercent<0?S{}:L"CPU  "+to_wstring(cpuPercent)+L"%    ·    ")+L"메모리  "+to_wstring(mem.dwMemoryLoad)+L"%    ·    CoolTarae  "+bytes(Memory().working),{x,y+46,r-x,27},14,c.sub);
         if(feed.reset>now())c.text(L"Codex 사용량  "+to_wstring(feed.usage)+L"%    ·    "+stamp(feed.reset)+L" 초기화",{x,y+77,r-x,28},14,c.sub);
         vector<std::pair<Time,int>> list;
         for(int i=0;i<int(feed.items.size());i++)if(feed.items[i].live())list.emplace_back(feed.items[i].when,i);
@@ -403,6 +409,7 @@ void App::draw(Canvas& c) {
     }
     button(c,{W-53,11,35,35},L"@settings",[this]{openSheet(Preferences);});
     if(page==0)journal(c);else if(page==1)shelf(c);else storage(c);
+    if(page==0||(page==1&&section==0))c.fade(H-97,97);
     if(limit>0&&sheet==None){
         float high=H-400,thumb=max(26.f,high*high/(high+limit));
         c.rect({W-11,283+(high-thumb)*scroll/limit,5,thumb},3,dark?0xff626263:0xffc5c3c2);

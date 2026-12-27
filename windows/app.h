@@ -118,6 +118,18 @@ struct App {
     HFONT editFont=nullptr;
     HBRUSH editBrush=nullptr;
     HICON icon=nullptr;
+    ULONG_PTR graphicsToken=0;
+    int cpuPercent=-1;
+    uint64_t idleTicks=0,totalTicks=0;
+    void sampleSystem(){
+        FILETIME idle{},kernel{},user{};
+        if(GetSystemTimes(&idle,&kernel,&user)){
+            auto total=ticks(kernel)+ticks(user);
+            if(totalTicks&&total>totalTicks)
+                cpuPercent=clamp(int(100.-100.*double(ticks(idle)-idleTicks)/double(total-totalTicks)),0,100);
+            totalTicks=total;idleTicks=ticks(idle);
+        }
+    }
     bool review=false, tray=false, trayDetails=true, dirty=true, dark=false, glass=true;
     UINT taskbar=RegisterWindowMessageW(L"TaskbarCreated");
     Worker worker;

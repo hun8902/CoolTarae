@@ -56,7 +56,7 @@ struct Canvas: Palette {
     Canvas(BitmapBuffer& b,bool dark,float dpi,bool glass):Palette(dark),surface(b),g(b.dc),scale(dpi),W(b.width/dpi),H(b.height/dpi),transparent(glass) {
         g.SetPageUnit(gp::UnitPixel);g.ScaleTransform(scale,scale);
         g.SetSmoothingMode(gp::SmoothingModeAntiAlias);
-        g.SetTextRenderingHint(gp::TextRenderingHintClearTypeGridFit);
+        g.SetTextRenderingHint(gp::TextRenderingHintAntiAliasGridFit);
         g.Clear(gp::Color(paper));
     }
     void rect(Box b,float r,Color32 fill,Color32 edge=0,float stroke=1) {
@@ -139,6 +139,10 @@ struct Canvas: Palette {
             line(x-8,y+6,x-3,y-3,0xff4184f3,3);line(x-3,y-3,x,y-8,0xff37b986,3);
             line(x,y-8,x+3,y-3,0xfff5af34,3);line(x+3,y-3,x+8,y+6,0xff5081ed,3);
         }
+    }
+    void fade(float y,float h) {
+        gp::LinearGradientBrush brush(gp::PointF(0,y),gp::PointF(0,y+h),gp::Color(paper&0xffffff),gp::Color(paper));
+        g.FillRectangle(&brush,0.f,y,W,h);
     }
     void shadow(Box b,float r) {
         if(transparent) for(int i=12;i>0;--i) rect(b.pad(-i*.9f),r+i*.9f,0x02000000);
