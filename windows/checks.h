@@ -35,14 +35,14 @@ Path fixture(std::ostream& report) {
     hist.rows("create table thread_items(thread_id,item_type,created_at_ms integer,item_json,rollout_ordinal)");
     gem.rows("create table conversation_summaries(conversation_id,title,workspace_uris,last_modified_time,status,killed,not_fully_idle,last_user_input_time,parent_conversation_id)");
     const S names[]={L"이번 주에 찍은 사진을 날짜별로 묶기",L"지도에서 선택한 장소에 메모 남기기",L"해 질 무렵 알림 시각 조정",L"가로 모드에서 자막 여백 수정",L"오프라인 기록 다시 불러오기",L"사진 촬영 위치 표시",L"재생 대기열 편집",L"기록 목록에서 날짜 찾기"};
-    Time t=now(),base=mid(t)+17*3600;
+    Time t=now(),base=min(t,mid(t)+17*3600);
     for(int i=0;i<180;i++){
         S id=to_wstring(i);
         Time when=i?base-(i%8)*2400-5900-(i/8)*86400:t;
         auto dir=i%4==2?p.parent_path()/L"Tide":i%4==1?p.parent_path()/L"Field Notes":p;
         db.rows("insert into threads values(?,?,?,?,?,?,0,'app')",{}, {id,L"",names[i%8],dir.native(),to_wstring(when),L""});
         for(int j=0;j<24;j++) {
-            Time hit=j?mid(t,-(i+j)%7)+3600*(8+(i*j)%13):when;
+            Time hit=j?min(t,mid(t,-(i+j)%7)+3600*(8+(i*j)%13)):when;
             hist.rows("insert into thread_turns values(?,?,?,?,?)",{}, {id,to_wstring(hit-165),to_wstring(hit),i||j?L"completed":L"inProgress",to_wstring(25-j)});
         }
     }
@@ -74,6 +74,8 @@ Path fixture(std::ostream& report) {
     }
     createFile(p/L"build/outputs/apk/Release.aab","protected");
     Library lib; lib.scan({p},{});
+    report<<"files="<<lib.files.size()<<" pairs="<<lib.pairs.size()<<"\n";
+    for(auto& f:lib.files) if(f.disposable()){report<<"candidate "<<utf8(f.file.native())<<" hash length="<<f.sum.size()<<"\n";break;}
     require(lib.files.size()==31&&lib.pairs.size()==15,"duplicate grouping");
     auto pair=lib.pairs.front();
     {Handle a,b;require(pair.validate(a,b),"hash check");}

@@ -159,7 +159,8 @@ struct Artifact {
     }
     bool same(const Artifact& f) const {return volume==f.volume&&identity==f.identity&&mtime==f.mtime&&size==f.size;}
     bool verify(Handle& h,bool initial=false) {
-        if(!normal(file)||lower(fs::canonical(file).native())!=lower(file.native())) return false;
+        if(!normal(file)) return false;
+        for(Path d=file.parent_path();d!=d.root_path();d=d.parent_path()) if(!normal(d,true)) return false;
         h.h=CreateFileW(file.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_FLAG_SEQUENTIAL_SCAN|FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
         Artifact current;
         if(!current.identify(h.h)||!same(current)) return false;
@@ -212,7 +213,7 @@ struct Library {
         for(auto& root:roots) walk(root,false,[&](const Path& p){
             auto ext=lower(p.extension().native());
             if((ext!=L".apk"&&ext!=L".aab")||!seen.insert(lower(p.native())).second) return;
-            Artifact f{p};
+            Artifact f{Path(p).make_preferred()};
             Handle h(CreateFileW(p.c_str(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
             bool safe=f.identify(h.h);
             if(!safe) {std::error_code e;f.size=fs::file_size(p,e);if(e)return;}

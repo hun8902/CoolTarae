@@ -1,4 +1,5 @@
 #include "checks.h"
+#include "paint.h"
 int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int) {
     if(S(args)!=L"--review") return 0;
     Path dir=Path(env(L"TEMP"))/(L"CoolTarae-"+to_wstring(GetCurrentProcessId()));
